@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clibar</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="clibar">
+    <!-- Header -->
+    <header class="header">
+      <div class="brand">
+        <span class="brand-icon">⌘</span>
+        <span class="brand-text">Clibar</span>
+      </div>
+      <div class="status" id="status-indicator">
+        <span class="status-dot"></span>
+        <span class="status-text">Ready</span>
+      </div>
+    </header>
+
+    <!-- Task Composer -->
+    <section class="composer">
+      <div class="input-wrap">
+        <input 
+          type="text" 
+          id="task-input" 
+          class="task-input" 
+          placeholder="Type a task... (e.g., 'Review src/main.ts')"
+          autocomplete="off"
+          autofocus
+        >
+        <button id="submit-btn" class="submit-btn" disabled>
+          <span class="submit-icon">↵</span>
+        </button>
+      </div>
+      <div class="hints">
+        <span class="hint">Enter to submit</span>
+        <span class="hint">Esc to hide</span>
+      </div>
+    </section>
+
+    <!-- Active Task -->
+    <section class="active-task" id="active-task" hidden>
+      <div class="task-card running">
+        <div class="task-header">
+          <span class="task-status-icon">◐</span>
+          <span class="task-status">Running</span>
+          <button class="task-cancel" id="cancel-btn" title="Cancel">×</button>
+        </div>
+        <div class="task-input-display" id="active-input"></div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="task-message" id="task-message"></div>
+      </div>
+    </section>
+
+    <!-- Task History -->
+    <section class="history">
+      <div class="section-header">
+        <span class="section-title">Recent Tasks</span>
+        <button class="clear-btn" id="clear-completed">Clear completed</button>
+      </div>
+      <ul class="task-list" id="task-list">
+        <li class="empty-state">No tasks yet</li>
+      </ul>
+    </section>
+
+    <!-- Existing Launches (read-only compatibility) -->
+    <section class="existing-launches" id="existing-launches" hidden>
+      <div class="section-header">
+        <span class="section-title">System Launches</span>
+      </div>
+      <ul class="launch-list" id="launch-list"></ul>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span class="version">v0.1.0</span>
+      <span class="runtime">TerminalX</span>
+    </footer>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

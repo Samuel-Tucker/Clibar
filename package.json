@@ -1,0 +1,25 @@
+{
+  "name": "clibar",
+  "version": "0.1.0",
+  "description": "TerminalX — Compact toolbar task runner",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc && npm run copy-ui",
+    "copy-ui": "cp -r ui dist/ && cp -r assets dist/ 2>/dev/null || true",
+    "start": "npm run build && electron dist/main.js",
+    "dev": "npm run build && electron dist/main.js --dev",
+    "clean": "rm -rf dist"
+  },
+  "keywords": ["terminal", "toolbar", "tasks", "codex"],
+  "author": "TerminalX",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "electron": "^35.0.0",
+    "typescript": "^5.8.0"
+  },
+  "dependencies": {
+    "menubar": "^9.5.0",
+    "node-notifier": "^10.0.1"
+  }
+}
