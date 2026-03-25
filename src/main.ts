@@ -4,7 +4,7 @@ import * as path from 'path';
 import { TaskRunner } from './runner';
 import { StateManager } from './state';
 
-const ICON_PATH = path.join(__dirname, '..', 'assets', 'iconTemplate.png');
+const ICON_PATH = path.join(__dirname, '..', 'assets', 'iconTemplate.svg');
 
 const mb = menubar({
   index: `file://${path.join(__dirname, '..', 'ui', 'index.html')}`,
