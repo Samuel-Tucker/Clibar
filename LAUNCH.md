@@ -5,11 +5,19 @@ A compact toolbar/dropdown terminal-style app for TerminalX task execution.
 ## Quick Start
 
 ```bash
-# Install dependencies (already done)
+# Install dependencies
 npm install
 
-# Build and run
+# Build TypeScript and copy assets
+npm run build
+
+# Run the app
 npm start
+```
+
+Or in one go:
+```bash
+npm install && npm start
 ```
 
 ## What You'll See
@@ -56,6 +64,22 @@ npm run build
 # Run
 npm start
 ```
+
+## Verification
+
+```bash
+# Clean build
+npm run clean && npm run build
+
+# Check compiled output
+ls dist/main.js dist/runner.js dist/state.js
+```
+
+## Troubleshooting
+
+**Build fails with TS5095/TS5109**: The `tsconfig.json` now uses `moduleResolution: "node"` which is compatible with `module: "CommonJS"`. The original `"bundler"` mode is only for ES modules.
+
+**No menubar icon**: The icon path uses `iconTemplate.svg` which works on macOS. The "Template" suffix ensures it adapts to light/dark mode.
 
 ## Future Integration Points
 
