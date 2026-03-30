@@ -1,88 +1,1209 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Clibar</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../node_modules/xterm/css/xterm.css">
+  <style>
+    /* ═══════════════════════════════════════════════════════════════
+       CLIBAR — visionOS Spatial Design System (Apple 2030)
+       Glass morphism · Ambient light · Living materials · Depth
+       ═══════════════════════════════════════════════════════════════ */
+
+    :root {
+      /* Glass Materials */
+      --glass-base: rgba(18, 18, 22, 0.42);
+      --glass-surface: rgba(35, 35, 42, 0.22);
+      --glass-elevated: rgba(50, 50, 58, 0.18);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --glass-border-bright: rgba(255, 255, 255, 0.14);
+
+      /* Spatial Accent — emissive cyan/teal */
+      --accent: #32d4ff;
+      --accent-glow: rgba(50, 212, 255, 0.35);
+      --accent-dim: rgba(50, 212, 255, 0.12);
+      --accent-text: #7dd8ff;
+
+      /* Typography */
+      --text-primary: rgba(255, 255, 255, 0.95);
+      --text-secondary: rgba(235, 235, 245, 0.55);
+      --text-tertiary: rgba(235, 235, 245, 0.50);
+
+      /* Status */
+      --green: #30d158;
+      --green-glow: rgba(48, 209, 88, 0.35);
+      --amber: #ffd60a;
+      --amber-glow: rgba(255, 214, 10, 0.3);
+      --danger: #ff453a;
+
+      /* Shadows — spatial depth */
+      --shadow-ambient: 0 24px 48px rgba(0, 0, 0, 0.35);
+      --shadow-contact: 0 2px 8px rgba(0, 0, 0, 0.4);
+      --shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+      /* Physics */
+      --spring: cubic-bezier(0.22, 1, 0.18, 1);
+      --spring-snappy: cubic-bezier(0.34, 1.56, 0.64, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --dur-micro: 120ms;
+      --dur-fluid: 300ms;
+      --dur-spatial: 450ms;
+
+      /* Geometry */
+      --radius-window: 18px;
+      --radius-pill: 11px;
+      --radius-pane: 14px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', system-ui, sans-serif;
+      color: var(--text-primary);
+      background: transparent;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--radius-window);
+      overflow: hidden;
+    }
+
+    /* ── Window Chrome (the glass canvas) ────────────────────── */
+    .window-chrome {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: var(--glass-base);
+      backdrop-filter: blur(48px) saturate(150%) brightness(1.05);
+      -webkit-backdrop-filter: blur(48px) saturate(150%) brightness(1.05);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-window);
+      box-shadow:
+        var(--shadow-inset),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.2),
+        var(--shadow-contact),
+        var(--shadow-ambient);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Ambient gradient overlay — living light */
+    .window-chrome::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-window);
+      background:
+        radial-gradient(ellipse 600px 300px at 20% -10%, rgba(50, 212, 255, 0.07), transparent),
+        radial-gradient(ellipse 400px 400px at 90% 110%, rgba(100, 120, 255, 0.04), transparent),
+        linear-gradient(170deg, rgba(255, 255, 255, 0.02) 0%, transparent 40%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Mouse-tracking ambient glow */
+    .window-chrome::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-window);
+      background: radial-gradient(
+        700px circle at var(--mx, 50%) var(--my, -20%),
+        rgba(255, 255, 255, 0.035),
+        transparent 45%
+      );
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity var(--dur-fluid) var(--ease-out);
+    }
+
+    /* ── Topbar ──────────────────────────────────────────────── */
+    .topbar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 11px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, transparent 100%);
+    }
+
+    .title {
+      font-weight: 600;
+      font-size: 13px;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .title-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 7px;
+      vertical-align: middle;
+      box-shadow: 0 0 6px var(--accent-glow);
+      animation: pulse-dot 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 0.8; box-shadow: 0 0 6px var(--accent-glow); }
+      50% { opacity: 1; box-shadow: 0 0 12px var(--accent-glow), 0 0 4px var(--accent); }
+    }
+
+    .hint {
+      color: var(--text-tertiary);
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      text-align: right;
+    }
+
+    /* ── Tab Bar ─────────────────────────────────────────────── */
+    .tabs-shell {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: rgba(0, 0, 0, 0.08);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    #tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px;
+    }
+
+    #tabs::-webkit-scrollbar { display: none; }
+
+    /* ── Tab Pill ────────────────────────────────────────────── */
+    .tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      max-width: 200px;
+      padding: 5px 10px 5px 11px;
+      height: 32px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      background: var(--glass-surface);
+      color: var(--text-secondary);
+      cursor: default;
+      user-select: none;
+      position: relative;
+      overflow: hidden;
+      transition:
+        background var(--dur-fluid) var(--spring),
+        color var(--dur-micro) ease,
+        border-color var(--dur-fluid) var(--spring),
+        box-shadow var(--dur-fluid) var(--spring),
+        transform var(--dur-fluid) var(--spring);
+    }
+
+    .tab:hover {
+      background: var(--glass-elevated);
+      color: var(--text-primary);
+      border-color: var(--glass-border);
+      transform: translateY(-0.5px);
+    }
+
+    .tab.active {
+      background: var(--accent-dim);
+      color: var(--accent-text);
+      border-color: rgba(50, 212, 255, 0.18);
+      box-shadow:
+        0 0 12px rgba(50, 212, 255, 0.08),
+        inset 0 0 10px rgba(0, 0, 0, 0.15);
+    }
+
+    .tab.active:hover {
+      background: rgba(50, 212, 255, 0.16);
+    }
+
+    /* Active tab — gradient border glow (Kimi technique) */
+    .tab.active::after {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(180deg, rgba(50, 212, 255, 0.35) 0%, transparent 55%);
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* Busy / running state — pulsing green glow */
+    .tab.busy .tab-status {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green-glow);
+      animation: status-pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes status-pulse {
+      0%, 100% { box-shadow: 0 0 4px var(--green-glow); transform: scale(1); }
+      50% { box-shadow: 0 0 10px var(--green-glow), 0 0 3px var(--green); transform: scale(1.15); }
+    }
+
+    .tab-status {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.15);
+      flex: 0 0 auto;
+      transition: background var(--dur-fluid) var(--spring), box-shadow var(--dur-fluid) var(--spring);
+    }
+
+    .tab.active .tab-status {
+      background: var(--accent);
+      box-shadow: 0 0 4px var(--accent-glow);
+    }
+
+    .tab-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    .tab-rename {
+      width: 100%;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text-primary);
+      font: inherit;
+      font-weight: 500;
+    }
+
+    /* Close button — appears on hover */
+    .tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 13px;
+      line-height: 1;
+      flex: 0 0 auto;
+      cursor: default;
+      opacity: 0;
+      transform: scale(0.8);
+      transition:
+        opacity var(--dur-micro) ease,
+        transform var(--dur-fluid) var(--spring),
+        background var(--dur-micro) ease,
+        color var(--dur-micro) ease;
+    }
+
+    .tab:hover .tab-close,
+    .tab.active .tab-close {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .tab-close:hover {
+      background: rgba(255, 69, 58, 0.18);
+      color: var(--danger);
+    }
+
+    /* Add tab button */
+    .tab-add {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 18px;
+      font-weight: 300;
+      cursor: default;
+      flex: 0 0 auto;
+      transition:
+        background var(--dur-fluid) var(--spring),
+        color var(--dur-micro) ease,
+        border-color var(--dur-fluid) var(--spring),
+        transform var(--dur-fluid) var(--spring);
+    }
+
+    .tab-add:hover {
+      background: var(--glass-surface);
+      color: var(--text-primary);
+      border-color: var(--glass-border);
+      transform: scale(1.06);
+    }
+
+    .tab-add:active {
+      transform: scale(0.95);
+      transition-duration: 80ms;
+    }
+
+    /* ── Terminal Stack ──────────────────────────────────────── */
+    #terminal-stack {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      min-height: 0;
+      padding: 8px 10px 10px;
+    }
+
+    .terminal-pane {
+      position: absolute;
+      inset: 8px 10px 10px;
+      display: none;
+      padding: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: var(--radius-pane);
+      background: rgba(10, 12, 16, 0.55);
+      backdrop-filter: blur(12px) saturate(120%);
+      -webkit-backdrop-filter: blur(12px) saturate(120%);
+      overflow: hidden;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.03),
+        inset 0 0 30px rgba(0, 0, 0, 0.15);
+      transition: opacity var(--dur-spatial) var(--spring);
+    }
+
+    .terminal-pane.active {
+      display: block;
+      animation: pane-in var(--dur-spatial) var(--spring) both;
+    }
+
+    .terminal-pane.active:focus-within {
+      border-color: rgba(50, 212, 255, 0.12);
+    }
+
+    /* Specular top-edge highlight — light catching the glass rim */
+    .terminal-pane::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(
+        90deg,
+        transparent 5%,
+        rgba(50, 212, 255, 0.25) 25%,
+        rgba(255, 255, 255, 0.08) 50%,
+        rgba(50, 212, 255, 0.25) 75%,
+        transparent 95%
+      );
+      z-index: 1;
+    }
+
+    /* SVG noise texture — material realism */
+    .terminal-pane::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-pane);
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.018;
+      pointer-events: none;
+      mix-blend-mode: overlay;
+    }
+
+    @keyframes pane-in {
+      from { opacity: 0; transform: scale(0.985) translateY(4px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .terminal-host {
+      width: 100%;
+      height: 100%;
+    }
+
+    .empty-state {
+      height: 100%;
+      display: grid;
+      place-items: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+    }
+
+    /* ── xterm overrides ─────────────────────────────────────── */
+    .xterm, .xterm-screen, .xterm-viewport {
+      height: 100% !important;
+    }
+
+    .xterm-viewport {
+      background: transparent !important;
+    }
+
+    .xterm .xterm-cursor-layer {
+      filter: drop-shadow(0 0 4px var(--accent-glow));
+    }
+
+    /* ── Scrollbar — ultra-subtle ────────────────────────────── */
+    .xterm-viewport::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .xterm-viewport::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .xterm-viewport::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+    }
+
+    .xterm-viewport::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* ── Status bar (bottom) ─────────────────────────────────── */
+    .status-bar {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.03);
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    .status-left, .status-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: var(--text-tertiary);
+    }
+
+    .status-indicator {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 4px var(--green-glow);
+    }
+
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      font-family: 'SF Mono', Menlo, monospace;
+      font-size: 9px;
+      color: var(--text-secondary);
+    }
+
+    /* ── Repo Finder Overlay ──────────────────────────────── */
+    .repo-finder-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.3);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      transition: opacity var(--dur-fluid) var(--ease-out);
+      pointer-events: none;
+    }
+    .repo-finder-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .repo-finder {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.96) translateY(-8px);
+      z-index: 11;
+      width: 420px;
+      max-height: 380px;
+      display: flex;
+      flex-direction: column;
+      background: var(--glass-base);
+      backdrop-filter: blur(48px) saturate(150%) brightness(1.05);
+      -webkit-backdrop-filter: blur(48px) saturate(150%) brightness(1.05);
+      border: 1px solid var(--glass-border-bright);
+      border-radius: var(--radius-pane);
+      box-shadow: var(--shadow-ambient), 0 0 40px rgba(50, 212, 255, 0.08);
+      opacity: 0;
+      pointer-events: none;
+      transition:
+        opacity var(--dur-fluid) var(--ease-out),
+        transform var(--dur-spatial) var(--spring);
+      overflow: hidden;
+    }
+    .repo-finder.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) scale(1) translateY(0);
+    }
+
+    .repo-finder-input {
+      width: 100%;
+      padding: 14px 16px;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: transparent;
+      color: var(--text-primary);
+      font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+      outline: none;
+    }
+    .repo-finder-input::placeholder {
+      color: var(--text-tertiary);
+    }
+
+    .repo-finder-results {
+      flex: 1;
+      overflow-y: auto;
+      padding: 4px 0;
+      scrollbar-width: none;
+    }
+    .repo-finder-results::-webkit-scrollbar { display: none; }
+
+    .repo-result {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 8px 16px;
+      cursor: default;
+      transition: background var(--dur-micro) ease;
+    }
+    .repo-result.selected {
+      background: var(--accent-dim);
+    }
+    .repo-result:hover:not(.selected) {
+      background: var(--glass-elevated);
+    }
+    .repo-result-name {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+    .repo-result-name mark {
+      color: var(--accent-text);
+      background: none;
+      font-weight: 600;
+    }
+    .repo-result-path {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: 'SF Mono', Menlo, monospace;
+    }
+
+    .repo-finder-empty {
+      padding: 20px 16px;
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+
+    /* Helper button in status bar */
+    .helper-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(50, 212, 255, 0.2);
+      background: var(--accent-dim);
+      color: var(--accent-text);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: default;
+      transition: background var(--dur-micro) ease, transform var(--dur-fluid) var(--spring);
+    }
+    .helper-btn:hover {
+      background: rgba(50, 212, 255, 0.18);
+      transform: scale(1.03);
+    }
+    .helper-btn:active {
+      transform: scale(0.97);
+    }
+  </style>
 </head>
 <body>
-  <div class="clibar">
-    <!-- Header -->
-    <header class="header">
-      <div class="brand">
-        <span class="brand-icon">⌘</span>
-        <span class="brand-text">Clibar</span>
-      </div>
-      <div class="status" id="status-indicator">
-        <span class="status-dot"></span>
-        <span class="status-text">Ready</span>
-      </div>
-    </header>
+  <div class="window-chrome" id="window-chrome">
 
-    <!-- Task Composer -->
-    <section class="composer">
-      <div class="input-wrap">
-        <input 
-          type="text" 
-          id="task-input" 
-          class="task-input" 
-          placeholder="Type a task... (e.g., 'Review src/main.ts')"
-          autocomplete="off"
-          autofocus
-        >
-        <button id="submit-btn" class="submit-btn" disabled>
-          <span class="submit-icon">↵</span>
-        </button>
-      </div>
-      <div class="hints">
-        <span class="hint">Enter to submit</span>
-        <span class="hint">Esc to hide</span>
-      </div>
-    </section>
+    <div class="topbar">
+      <div class="title"><span class="title-dot"></span>Clibar</div>
+      <div class="hint">Double-click to rename &middot; <span class="kbd">esc</span> to dismiss</div>
+    </div>
 
-    <!-- Active Task -->
-    <section class="active-task" id="active-task" hidden>
-      <div class="task-card running">
-        <div class="task-header">
-          <span class="task-status-icon">◐</span>
-          <span class="task-status">Running</span>
-          <button class="task-cancel" id="cancel-btn" title="Cancel">×</button>
-        </div>
-        <div class="task-input-display" id="active-input"></div>
-        <div class="progress-bar">
-          <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
-        </div>
-        <div class="task-message" id="task-message"></div>
-      </div>
-    </section>
+    <div class="tabs-shell">
+      <div id="tabs"></div>
+      <button id="add-tab" class="tab-add" title="New terminal" aria-label="New terminal">+</button>
+    </div>
 
-    <!-- Task History -->
-    <section class="history">
-      <div class="section-header">
-        <span class="section-title">Recent Tasks</span>
-        <button class="clear-btn" id="clear-completed">Clear completed</button>
-      </div>
-      <ul class="task-list" id="task-list">
-        <li class="empty-state">No tasks yet</li>
-      </ul>
-    </section>
+    <div id="terminal-stack">
+      <div id="empty-state" class="empty-state">Creating terminal&hellip;</div>
+    </div>
 
-    <!-- Existing Launches (read-only compatibility) -->
-    <section class="existing-launches" id="existing-launches" hidden>
-      <div class="section-header">
-        <span class="section-title">System Launches</span>
+    <div class="status-bar">
+      <div class="status-left">
+        <span class="status-indicator"></span>
+        <span id="session-count">1 session</span>
+        <button class="helper-btn" id="helper-btn" title="Open Helper Mode">&#9889; Helper</button>
       </div>
-      <ul class="launch-list" id="launch-list"></ul>
-    </section>
+      <div class="status-right">
+        <span class="kbd">&#8984;K</span> repos
+        &nbsp;&middot;&nbsp;
+        <span class="kbd">&#8984;T</span> new tab
+      </div>
+    </div>
 
-    <!-- Footer -->
-    <footer class="footer">
-      <span class="version">v0.1.0</span>
-      <span class="runtime">TerminalX</span>
-    </footer>
+    <!-- Repo Finder Overlay -->
+    <div class="repo-finder-backdrop" id="repo-finder-backdrop"></div>
+    <div class="repo-finder" id="repo-finder">
+      <input class="repo-finder-input" id="repo-finder-input"
+             type="text" placeholder="Search repos... (Cmd+K)" autocomplete="off" spellcheck="false">
+      <div class="repo-finder-results" id="repo-finder-results"></div>
+    </div>
+
   </div>
 
-  <script src="renderer.js"></script>
+  <script src="../node_modules/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/xterm-addon-fit/lib/xterm-addon-fit.js"></script>
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    const windowChrome = document.getElementById('window-chrome');
+    const tabsEl = document.getElementById('tabs');
+    const addTabButton = document.getElementById('add-tab');
+    const terminalStackEl = document.getElementById('terminal-stack');
+    const emptyStateEl = document.getElementById('empty-state');
+    const sessionCountEl = document.getElementById('session-count');
+
+    const terminals = new Map();
+    let tabsState = { sessions: [], activeSessionId: null };
+    let pendingRename = null;
+    let tabClickTimer = null;
+
+    /* ── Ambient light tracking ─────────────────────────────── */
+    windowChrome.addEventListener('mousemove', (e) => {
+      const rect = windowChrome.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width * 100).toFixed(1);
+      const y = ((e.clientY - rect.top) / rect.height * 100).toFixed(1);
+      windowChrome.style.setProperty('--mx', x + '%');
+      windowChrome.style.setProperty('--my', y + '%');
+    });
+
+    /* ── Terminal creation with spatial theme ────────────────── */
+    function createTerminal(sessionId) {
+      const pane = document.createElement('div');
+      pane.className = 'terminal-pane';
+      pane.dataset.sessionId = sessionId;
+
+      const host = document.createElement('div');
+      host.className = 'terminal-host';
+      pane.appendChild(host);
+      terminalStackEl.appendChild(pane);
+
+      const term = new Terminal({
+        fontFamily: '"SF Mono", Menlo, Monaco, "Courier New", monospace',
+        fontSize: 13,
+        lineHeight: 1.35,
+        letterSpacing: 0,
+        theme: {
+          background: 'transparent',
+          foreground: '#f5f5f7',
+          cursor: '#32d4ff',
+          cursorAccent: '#0a0c10',
+          selectionBackground: 'rgba(50, 212, 255, 0.22)',
+          selectionForeground: '#ffffff',
+          /* Apple SF ANSI palette */
+          black: '#1d1d1f',
+          red: '#ff453a',
+          green: '#32d74b',
+          yellow: '#ffd60a',
+          blue: '#0a84ff',
+          magenta: '#bf5af2',
+          cyan: '#32d4ff',
+          white: '#f5f5f7',
+          brightBlack: '#6e6e73',
+          brightRed: '#ff6961',
+          brightGreen: '#30db5b',
+          brightYellow: '#ffd426',
+          brightBlue: '#409cff',
+          brightMagenta: '#da8fff',
+          brightCyan: '#64d2ff',
+          brightWhite: '#ffffff',
+        },
+        cursorBlink: true,
+        cursorStyle: 'bar',
+        cursorWidth: 2,
+        scrollback: 5000,
+        convertEol: false,
+        allowProposedApi: true,
+      });
+
+      const fitAddon = new FitAddon.FitAddon();
+      term.loadAddon(fitAddon);
+      term.open(host);
+
+      const state = { term, fitAddon, pane, host, currentLine: '' };
+      terminals.set(sessionId, state);
+
+      term.onData((data) => {
+        if (data === '\r') {
+          ipcRenderer.send('command-submitted', {
+            sessionId,
+            command: state.currentLine,
+          });
+          state.currentLine = '';
+        } else if (data === '\u007f') {
+          state.currentLine = state.currentLine.slice(0, -1);
+        } else if (data >= ' ' && data !== '\u001b') {
+          state.currentLine += data;
+        }
+
+        ipcRenderer.send('terminal-input', { sessionId, data });
+      });
+
+      return state;
+    }
+
+    function focusSession(sessionId) {
+      if (!sessionId) return;
+      const state = terminals.get(sessionId);
+      if (!state) return;
+      state.term.focus();
+      requestAnimationFrame(() => sendResize(sessionId));
+    }
+
+    function sendResize(sessionId) {
+      const state = terminals.get(sessionId);
+      if (!state || !state.pane.classList.contains('active')) return;
+      state.fitAddon.fit();
+      ipcRenderer.send('terminal-resize', {
+        sessionId,
+        cols: state.term.cols,
+        rows: state.term.rows,
+      });
+    }
+
+    function removeTerminal(sessionId) {
+      const state = terminals.get(sessionId);
+      if (!state) return;
+      state.term.dispose();
+      state.pane.remove();
+      terminals.delete(sessionId);
+    }
+
+    function startRename(sessionId) {
+      if (tabClickTimer) {
+        clearTimeout(tabClickTimer);
+        tabClickTimer = null;
+      }
+      pendingRename = sessionId;
+      renderTabs();
+      requestAnimationFrame(() => {
+        const input = tabsEl.querySelector(`[data-rename-input="${sessionId}"]`);
+        if (!input) return;
+        input.focus();
+        input.select();
+      });
+    }
+
+    async function commitRename(sessionId, nextTitle) {
+      pendingRename = null;
+      const title = nextTitle.trim();
+      if (title) {
+        tabsState = await ipcRenderer.invoke('tabs:rename', sessionId, title);
+      }
+      renderTabs();
+      focusSession(tabsState.activeSessionId);
+    }
+
+    function updateSessionCount() {
+      const n = tabsState.sessions.length;
+      sessionCountEl.textContent = `${n} session${n !== 1 ? 's' : ''}`;
+    }
+
+    function renderTabs() {
+      tabsEl.innerHTML = '';
+
+      for (const session of tabsState.sessions) {
+        const tab = document.createElement('button');
+        tab.className = `tab${session.id === tabsState.activeSessionId ? ' active' : ''}${session.commandRunning ? ' busy' : ''}`;
+        tab.dataset.sessionId = session.id;
+        tab.title = session.title;
+
+        const status = document.createElement('span');
+        status.className = 'tab-status';
+        tab.appendChild(status);
+
+        if (pendingRename === session.id) {
+          const input = document.createElement('input');
+          input.className = 'tab-rename';
+          input.value = session.title;
+          input.dataset.renameInput = session.id;
+
+          input.addEventListener('click', (event) => event.stopPropagation());
+          input.addEventListener('keydown', async (event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              await commitRename(session.id, input.value);
+            }
+            if (event.key === 'Escape') {
+              pendingRename = null;
+              renderTabs();
+              focusSession(tabsState.activeSessionId);
+            }
+          });
+          input.addEventListener('blur', async () => {
+            await commitRename(session.id, input.value);
+          });
+          tab.appendChild(input);
+        } else {
+          const label = document.createElement('span');
+          label.className = 'tab-label';
+          label.textContent = session.title;
+          tab.appendChild(label);
+        }
+
+        const close = document.createElement('button');
+        close.className = 'tab-close';
+        close.type = 'button';
+        close.textContent = '\u00d7';
+        close.title = `Close ${session.title}`;
+        close.addEventListener('click', async (event) => {
+          event.stopPropagation();
+          if (tabClickTimer) {
+            clearTimeout(tabClickTimer);
+            tabClickTimer = null;
+          }
+          tabsState = await ipcRenderer.invoke('tabs:close', session.id);
+          pendingRename = null;
+          syncTerminalsWithState();
+        });
+        tab.appendChild(close);
+
+        tab.addEventListener('click', (event) => {
+          if (pendingRename === session.id) return;
+
+          if (event.detail >= 2) {
+            if (tabClickTimer) {
+              clearTimeout(tabClickTimer);
+              tabClickTimer = null;
+            }
+            startRename(session.id);
+            return;
+          }
+
+          if (tabClickTimer) clearTimeout(tabClickTimer);
+
+          tabClickTimer = window.setTimeout(async () => {
+            tabClickTimer = null;
+            tabsState = await ipcRenderer.invoke('tabs:set-active', session.id);
+            renderTabs();
+            syncTerminalVisibility();
+            focusSession(session.id);
+          }, 250);
+        });
+
+        tabsEl.appendChild(tab);
+      }
+
+      updateSessionCount();
+    }
+
+    function syncTerminalVisibility() {
+      const hasSessions = tabsState.sessions.length > 0;
+      emptyStateEl.style.display = hasSessions ? 'none' : 'grid';
+
+      for (const session of tabsState.sessions) {
+        const state = terminals.get(session.id);
+        if (!state) continue;
+        state.pane.classList.toggle('active', session.id === tabsState.activeSessionId);
+      }
+    }
+
+    function syncTerminalsWithState() {
+      const sessionIds = new Set(tabsState.sessions.map((session) => session.id));
+
+      for (const session of tabsState.sessions) {
+        if (!terminals.has(session.id)) {
+          createTerminal(session.id);
+        }
+      }
+
+      for (const sessionId of Array.from(terminals.keys())) {
+        if (!sessionIds.has(sessionId)) {
+          removeTerminal(sessionId);
+        }
+      }
+
+      renderTabs();
+      syncTerminalVisibility();
+      sendResize(tabsState.activeSessionId);
+    }
+
+    /* ── IPC Listeners ──────────────────────────────────────── */
+    ipcRenderer.on('tabs-updated', (_event, nextState) => {
+      tabsState = nextState;
+      syncTerminalsWithState();
+    });
+
+    ipcRenderer.on('terminal-data', (_event, payload) => {
+      const state = terminals.get(payload.sessionId);
+      if (state) state.term.write(payload.data);
+    });
+
+    ipcRenderer.on('terminal-exit', (_event, payload) => {
+      const state = terminals.get(payload.sessionId);
+      if (state) {
+        state.term.writeln(`\r\n\x1b[38;5;245m[clibar] terminal exited (${payload.exitCode})\x1b[0m`);
+      }
+    });
+
+    ipcRenderer.on('focus-terminal', (_event, sessionId) => {
+      if (sessionId) {
+        tabsState.activeSessionId = sessionId;
+        syncTerminalVisibility();
+        focusSession(sessionId);
+      }
+    });
+
+    ipcRenderer.on('command-done', (_event, payload) => {
+      const state = terminals.get(payload.sessionId);
+      if (state) {
+        state.term.writeln(`\r\n\x1b[38;2;50;212;255m[clibar]\x1b[0m \x1b[38;5;245mdone: ${payload.command}\x1b[0m`);
+      }
+    });
+
+    /* ── Controls ────────────────────────────────────────────── */
+    addTabButton.addEventListener('click', async () => {
+      tabsState = await ipcRenderer.invoke('tabs:create');
+      pendingRename = tabsState.createdSessionId || null;
+      syncTerminalsWithState();
+      if (tabsState.createdSessionId) {
+        focusSession(tabsState.createdSessionId);
+      }
+    });
+
+    window.addEventListener('resize', () => sendResize(tabsState.activeSessionId));
+
+    /* ── Fuzzy matching ────────────────────────────────────── */
+    function fuzzyMatch(query, target) {
+      const q = query.toLowerCase();
+      const t = target.toLowerCase();
+      if (q.length === 0) return { score: 0, indices: [] };
+      if (q.length > t.length) return null;
+
+      const indices = [];
+      let score = 0;
+      let qi = 0;
+      let lastMatchIdx = -2;
+
+      for (let ti = 0; ti < t.length && qi < q.length; ti++) {
+        if (t[ti] === q[qi]) {
+          indices.push(ti);
+          if (ti === lastMatchIdx + 1) score += 8;
+          if (ti === 0 || '/- _'.includes(t[ti - 1])) score += 6;
+          if (ti === 0) score += 4;
+          score += 2;
+          lastMatchIdx = ti;
+          qi++;
+        }
+      }
+
+      return qi === q.length ? { score, indices } : null;
+    }
+
+    function highlightMatch(text, indices) {
+      let result = '';
+      const idxSet = new Set(indices);
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i].replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        result += idxSet.has(i) ? '<mark>' + ch + '</mark>' : ch;
+      }
+      return result;
+    }
+
+    /* ── Repo Finder ──────────────────────────────────────── */
+    const repoBackdrop = document.getElementById('repo-finder-backdrop');
+    const repoFinder = document.getElementById('repo-finder');
+    const repoInput = document.getElementById('repo-finder-input');
+    const repoResultsEl = document.getElementById('repo-finder-results');
+    const helperBtn = document.getElementById('helper-btn');
+
+    let repoIndex = [];
+    let repoOpen = false;
+    let repoSelected = 0;
+    let repoFiltered = [];
+
+    async function openRepoFinder() {
+      repoOpen = true;
+      repoInput.value = '';
+      repoSelected = 0;
+      // Re-fetch index each time (fast, <50ms)
+      repoIndex = await ipcRenderer.invoke('repos:get-index');
+      repoFiltered = repoIndex.map(r => ({ ...r, score: 0, indices: [] }));
+      renderRepoResults();
+      repoBackdrop.classList.add('open');
+      repoFinder.classList.add('open');
+      requestAnimationFrame(() => repoInput.focus());
+    }
+
+    function closeRepoFinder() {
+      repoOpen = false;
+      repoBackdrop.classList.remove('open');
+      repoFinder.classList.remove('open');
+      focusSession(tabsState.activeSessionId);
+    }
+
+    function filterRepos(query) {
+      if (!query) {
+        repoFiltered = repoIndex.map(r => ({ ...r, score: 0, indices: [] }));
+      } else {
+        repoFiltered = [];
+        for (const repo of repoIndex) {
+          const match = fuzzyMatch(query, repo.name);
+          if (match) {
+            repoFiltered.push({ ...repo, score: match.score, indices: match.indices });
+          }
+        }
+        repoFiltered.sort((a, b) => b.score - a.score);
+      }
+      repoSelected = 0;
+      renderRepoResults();
+    }
+
+    function renderRepoResults() {
+      if (repoFiltered.length === 0) {
+        repoResultsEl.innerHTML = '<div class="repo-finder-empty">No repos found</div>';
+        return;
+      }
+      const visible = repoFiltered.slice(0, 15);
+      repoResultsEl.innerHTML = visible.map((repo, i) => {
+        const nameHtml = repo.indices && repo.indices.length
+          ? highlightMatch(repo.name, repo.indices)
+          : repo.name.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const shortPath = repo.path.replace(/^\/Users\/sam/, '~');
+        return '<div class="repo-result' + (i === repoSelected ? ' selected' : '') + '" data-idx="' + i + '">' +
+          '<div class="repo-result-name">' + nameHtml + '</div>' +
+          '<div class="repo-result-path">' + shortPath + '</div>' +
+        '</div>';
+      }).join('');
+
+      // Scroll selected into view
+      const selectedEl = repoResultsEl.querySelector('.selected');
+      if (selectedEl) selectedEl.scrollIntoView({ block: 'nearest' });
+    }
+
+    async function confirmRepoSelection() {
+      const repo = repoFiltered[repoSelected];
+      if (!repo) return;
+      closeRepoFinder();
+      await ipcRenderer.invoke('repos:cd', repo.path);
+    }
+
+    repoInput.addEventListener('input', () => filterRepos(repoInput.value));
+
+    repoInput.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        repoSelected = Math.min(repoSelected + 1, Math.min(repoFiltered.length - 1, 14));
+        renderRepoResults();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        repoSelected = Math.max(repoSelected - 1, 0);
+        renderRepoResults();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        confirmRepoSelection();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRepoFinder();
+      }
+    });
+
+    repoResultsEl.addEventListener('click', (event) => {
+      const resultEl = event.target.closest('.repo-result');
+      if (!resultEl) return;
+      repoSelected = parseInt(resultEl.dataset.idx, 10);
+      confirmRepoSelection();
+    });
+
+    repoBackdrop.addEventListener('click', closeRepoFinder);
+
+    helperBtn.addEventListener('click', async () => {
+      await ipcRenderer.invoke('repos:helper');
+    });
+
+    /* ── Global keyboard handler ──────────────────────────── */
+    document.addEventListener('keydown', (event) => {
+      // Cmd+K — toggle repo finder
+      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+        event.preventDefault();
+        if (repoOpen) closeRepoFinder();
+        else openRepoFinder();
+        return;
+      }
+
+      // Cmd+T — new tab
+      if ((event.metaKey || event.ctrlKey) && event.key === 't') {
+        event.preventDefault();
+        addTabButton.click();
+        return;
+      }
+
+      // Escape — close overlay first, then rename, then window
+      if (event.key === 'Escape') {
+        if (repoOpen) {
+          closeRepoFinder();
+          return;
+        }
+        if (pendingRename) {
+          pendingRename = null;
+          renderTabs();
+          focusSession(tabsState.activeSessionId);
+          return;
+        }
+        ipcRenderer.send('hide-window');
+      }
+    }, { capture: true });
+
+    /* ── Boot ────────────────────────────────────────────────── */
+    (async () => {
+      tabsState = await ipcRenderer.invoke('tabs:get-state');
+      syncTerminalsWithState();
+      focusSession(tabsState.activeSessionId);
+    })();
+  </script>
 </body>
 </html>
