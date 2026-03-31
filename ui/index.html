@@ -1090,9 +1090,10 @@
           ? highlightMatch(repo.name, repo.indices)
           : repo.name.replace(/&/g, '&amp;').replace(/</g, '&lt;');
         const shortPath = repo.path.replace(new RegExp('^' + clibar.homedir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), '~');
+        const safePath = shortPath.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         return '<div class="repo-result' + (i === repoSelected ? ' selected' : '') + '" data-idx="' + i + '">' +
           '<div class="repo-result-name">' + nameHtml + '</div>' +
-          '<div class="repo-result-path">' + shortPath + '</div>' +
+          '<div class="repo-result-path">' + safePath + '</div>' +
         '</div>';
       }).join('');
 

@@ -411,9 +411,11 @@ ipcMain.handle('repos:cd', (_event, repoPath: string) => {
   const session = sessions.get(activeSessionId);
   if (!session) return false;
 
-  // Ctrl+U clears the current line, then cd into the repo
+  // Ctrl+U clears the current line, then cd into the repo.
+  // Use single-quoted shell string to prevent command substitution.
+  const escaped = repoPath.replace(/'/g, "'\\''");
   session.ptyProcess.write('\x15');
-  session.ptyProcess.write(`cd ${JSON.stringify(repoPath)}\r`);
+  session.ptyProcess.write(`cd '${escaped}'\r`);
 
   session.lastCommand = `cd ${path.basename(repoPath)}`;
   session.commandRunning = true;
