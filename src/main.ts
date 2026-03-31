@@ -412,10 +412,11 @@ ipcMain.handle('repos:cd', (_event, repoPath: string) => {
   if (!session) return false;
 
   // Ctrl+U clears the current line, then cd into the repo.
-  // Use single-quoted shell string to prevent command substitution.
-  const escaped = repoPath.replace(/'/g, "'\\''");
+  // Strip control characters to prevent PTY injection, then single-quote
+  // to block command substitution ($(), backticks).
+  const safe = repoPath.replace(/[\x00-\x1f\x7f]/g, '').replace(/'/g, "'\\''");
   session.ptyProcess.write('\x15');
-  session.ptyProcess.write(`cd '${escaped}'\r`);
+  session.ptyProcess.write(`cd '${safe}'\r`);
 
   session.lastCommand = `cd ${path.basename(repoPath)}`;
   session.commandRunning = true;
