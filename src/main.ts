@@ -55,8 +55,9 @@ const mb = menubar({
     roundedCorners: true,
     backgroundColor: '#00000000',
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false,
+      contextIsolation: true,
+      nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.js'),
     },
   },
   icon: ICON_PATH,
@@ -317,32 +318,84 @@ ipcMain.on('hide-window', () => {
 
 /* ── Repo index ────────────────────────────────────────── */
 
-const PROJECTS_ROOT = path.join(os.homedir(), 'Projects');
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.build', '.Trash', '.DS_Store', 'archive']);
+
+function expandHomeDir(inputPath: string) {
+  if (inputPath === '~') {
+    return os.homedir();
+  }
+
+  if (inputPath.startsWith('~/')) {
+    return path.join(os.homedir(), inputPath.slice(2));
+  }
+
+  return inputPath;
+}
+
+function getRepoRoots() {
+  const envRoots = process.env.CLIBAR_PROJECTS
+    ?.split(',')
+    .map(root => root.trim())
+    .filter(Boolean);
+
+  const roots = envRoots && envRoots.length > 0
+    ? envRoots
+    : [
+        '~/Projects',
+        '~/Developer',
+        '~/code',
+        '~/src',
+        '~/repos',
+      ];
+
+  return Array.from(
+    new Set(
+      roots.map(root => path.resolve(expandHomeDir(root))),
+    ),
+  );
+}
+
+async function readDirectories(rootPath: string) {
+  try {
+    await fs.access(rootPath);
+    return await fs.readdir(rootPath, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
 
 async function buildRepoIndex(): Promise<RepoEntry[]> {
   const entries: RepoEntry[] = [];
+  const seenPaths = new Set<string>();
 
-  try {
-    const topLevel = await fs.readdir(PROJECTS_ROOT, { withFileTypes: true });
+  for (const rootPath of getRepoRoots()) {
+    const topLevel = await readDirectories(rootPath);
     for (const d of topLevel) {
       if (!d.isDirectory() || SKIP_DIRS.has(d.name) || d.name.startsWith('.')) continue;
-      const fullPath = path.join(PROJECTS_ROOT, d.name);
-      entries.push({ name: d.name, path: fullPath });
+      const fullPath = path.join(rootPath, d.name);
+
+      if (!seenPaths.has(fullPath)) {
+        seenPaths.add(fullPath);
+        entries.push({ name: d.name, path: fullPath });
+      }
 
       // Scan one level deeper for nested projects
-      try {
-        const subLevel = await fs.readdir(fullPath, { withFileTypes: true });
-        for (const sd of subLevel) {
-          if (!sd.isDirectory() || SKIP_DIRS.has(sd.name) || sd.name.startsWith('.')) continue;
-          entries.push({
-            name: `${d.name}/${sd.name}`,
-            path: path.join(fullPath, sd.name),
-          });
+      const subLevel = await readDirectories(fullPath);
+      for (const sd of subLevel) {
+        if (!sd.isDirectory() || SKIP_DIRS.has(sd.name) || sd.name.startsWith('.')) continue;
+        const nestedPath = path.join(fullPath, sd.name);
+        if (seenPaths.has(nestedPath)) {
+          continue;
         }
-      } catch { /* permission errors */ }
+
+        seenPaths.add(nestedPath);
+        entries.push({
+          name: `${d.name}/${sd.name}`,
+          path: nestedPath,
+        });
+      }
     }
-  } catch { /* root not found */ }
+  }
 
   return entries;
 }
@@ -363,26 +416,6 @@ ipcMain.handle('repos:cd', (_event, repoPath: string) => {
   session.ptyProcess.write(`cd ${JSON.stringify(repoPath)}\r`);
 
   session.lastCommand = `cd ${path.basename(repoPath)}`;
-  session.commandRunning = true;
-  session.outputBuffer = '';
-  broadcastTabState();
-  return true;
-});
-
-ipcMain.handle('repos:helper', async () => {
-  if (!activeSessionId) return false;
-  const session = sessions.get(activeSessionId);
-  if (!session) return false;
-
-  const helperPath = path.join(os.homedir(), 'Projects', 'sam-helper');
-
-  // Ensure the directory exists
-  await fs.mkdir(helperPath, { recursive: true });
-
-  session.ptyProcess.write('\x15');
-  session.ptyProcess.write(`cd ${JSON.stringify(helperPath)} && claude\r`);
-
-  session.lastCommand = 'claude (helper)';
   session.commandRunning = true;
   session.outputBuffer = '';
   broadcastTabState();
