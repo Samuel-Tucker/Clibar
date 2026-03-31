@@ -2,13 +2,13 @@
 
 Clibar is a compact macOS menubar terminal built with Electron, `node-pty`, and `xterm.js`.
 
-It opens as a dropdown from the menu bar and gives you a fast terminal workspace with:
+It opens as a dropdown from the menu bar and provides:
 
-- multiple terminal tabs
-- inline tab rename/close controls
-- native completion notifications
-- a repo finder for projects under `~/Projects`
-- a one-click Helper shortcut that opens `~/Projects/sam-helper` and runs `claude`
+- multiple terminal tabs with inline rename and close controls
+- native completion notifications when commands finish
+- a configurable repo finder opened with `Cmd+K`
+- project scanning across `~/Projects`, `~/Developer`, `~/code`, `~/src`, and `~/repos` by default
+- optional extra project directories via `CLIBAR_PROJECTS`
 
 ## Requirements
 
@@ -68,8 +68,8 @@ assets/
 ## Notes
 
 - Local runtime state is ignored via `.gitignore` and is not intended for GitHub.
-- The repo finder scans one and two levels deep under `~/Projects`.
-- The Helper button launches the `claude` CLI from `~/Projects/sam-helper`.
+- The repo finder scans the default project directories and any extra paths supplied in `CLIBAR_PROJECTS`.
+- The scan includes one level of nesting beneath each configured project root.
 
 ## Docs
 

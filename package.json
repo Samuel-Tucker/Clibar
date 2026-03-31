@@ -11,7 +11,10 @@
     "clean": "rm -rf dist"
   },
   "keywords": ["terminal", "menubar", "dropdown"],
-  "author": "TerminalX",
+  "author": "Clibar Contributors",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^22.0.0",
