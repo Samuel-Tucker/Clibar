@@ -631,28 +631,6 @@
       font-size: 12px;
     }
 
-    /* Helper button in status bar */
-    .helper-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 2px 8px;
-      border-radius: 6px;
-      border: 1px solid rgba(50, 212, 255, 0.2);
-      background: var(--accent-dim);
-      color: var(--accent-text);
-      font-size: 10px;
-      font-weight: 600;
-      cursor: default;
-      transition: background var(--dur-micro) ease, transform var(--dur-fluid) var(--spring);
-    }
-    .helper-btn:hover {
-      background: rgba(50, 212, 255, 0.18);
-      transform: scale(1.03);
-    }
-    .helper-btn:active {
-      transform: scale(0.97);
-    }
   </style>
 </head>
 <body>
@@ -676,7 +654,6 @@
       <div class="status-left">
         <span class="status-indicator"></span>
         <span id="session-count">1 session</span>
-        <button class="helper-btn" id="helper-btn" title="Open Helper Mode">&#9889; Helper</button>
       </div>
       <div class="status-right">
         <span class="kbd">&#8984;K</span> repos
@@ -698,7 +675,7 @@
   <script src="../node_modules/xterm/lib/xterm.js"></script>
   <script src="../node_modules/xterm-addon-fit/lib/xterm-addon-fit.js"></script>
   <script>
-    const { ipcRenderer } = require('electron');
+    const clibar = window.clibar;
 
     const windowChrome = document.getElementById('window-chrome');
     const tabsEl = document.getElementById('tabs');
@@ -779,7 +756,7 @@
 
       term.onData((data) => {
         if (data === '\r') {
-          ipcRenderer.send('command-submitted', {
+          clibar.send('command-submitted', {
             sessionId,
             command: state.currentLine,
           });
@@ -790,7 +767,7 @@
           state.currentLine += data;
         }
 
-        ipcRenderer.send('terminal-input', { sessionId, data });
+        clibar.send('terminal-input', { sessionId, data });
       });
 
       return state;
@@ -808,7 +785,7 @@
       const state = terminals.get(sessionId);
       if (!state || !state.pane.classList.contains('active')) return;
       state.fitAddon.fit();
-      ipcRenderer.send('terminal-resize', {
+      clibar.send('terminal-resize', {
         sessionId,
         cols: state.term.cols,
         rows: state.term.rows,
@@ -842,7 +819,7 @@
       pendingRename = null;
       const title = nextTitle.trim();
       if (title) {
-        tabsState = await ipcRenderer.invoke('tabs:rename', sessionId, title);
+        tabsState = await clibar.invoke('tabs:rename', sessionId, title);
       }
       renderTabs();
       focusSession(tabsState.activeSessionId);
@@ -906,7 +883,7 @@
             clearTimeout(tabClickTimer);
             tabClickTimer = null;
           }
-          tabsState = await ipcRenderer.invoke('tabs:close', session.id);
+          tabsState = await clibar.invoke('tabs:close', session.id);
           pendingRename = null;
           syncTerminalsWithState();
         });
@@ -928,7 +905,7 @@
 
           tabClickTimer = window.setTimeout(async () => {
             tabClickTimer = null;
-            tabsState = await ipcRenderer.invoke('tabs:set-active', session.id);
+            tabsState = await clibar.invoke('tabs:set-active', session.id);
             renderTabs();
             syncTerminalVisibility();
             focusSession(session.id);
@@ -973,24 +950,24 @@
     }
 
     /* ── IPC Listeners ──────────────────────────────────────── */
-    ipcRenderer.on('tabs-updated', (_event, nextState) => {
+    clibar.on('tabs-updated', (nextState) => {
       tabsState = nextState;
       syncTerminalsWithState();
     });
 
-    ipcRenderer.on('terminal-data', (_event, payload) => {
+    clibar.on('terminal-data', (payload) => {
       const state = terminals.get(payload.sessionId);
       if (state) state.term.write(payload.data);
     });
 
-    ipcRenderer.on('terminal-exit', (_event, payload) => {
+    clibar.on('terminal-exit', (payload) => {
       const state = terminals.get(payload.sessionId);
       if (state) {
         state.term.writeln(`\r\n\x1b[38;5;245m[clibar] terminal exited (${payload.exitCode})\x1b[0m`);
       }
     });
 
-    ipcRenderer.on('focus-terminal', (_event, sessionId) => {
+    clibar.on('focus-terminal', (sessionId) => {
       if (sessionId) {
         tabsState.activeSessionId = sessionId;
         syncTerminalVisibility();
@@ -998,7 +975,7 @@
       }
     });
 
-    ipcRenderer.on('command-done', (_event, payload) => {
+    clibar.on('command-done', (payload) => {
       const state = terminals.get(payload.sessionId);
       if (state) {
         state.term.writeln(`\r\n\x1b[38;2;50;212;255m[clibar]\x1b[0m \x1b[38;5;245mdone: ${payload.command}\x1b[0m`);
@@ -1007,7 +984,7 @@
 
     /* ── Controls ────────────────────────────────────────────── */
     addTabButton.addEventListener('click', async () => {
-      tabsState = await ipcRenderer.invoke('tabs:create');
+      tabsState = await clibar.invoke('tabs:create');
       pendingRename = tabsState.createdSessionId || null;
       syncTerminalsWithState();
       if (tabsState.createdSessionId) {
@@ -1059,7 +1036,6 @@
     const repoFinder = document.getElementById('repo-finder');
     const repoInput = document.getElementById('repo-finder-input');
     const repoResultsEl = document.getElementById('repo-finder-results');
-    const helperBtn = document.getElementById('helper-btn');
 
     let repoIndex = [];
     let repoOpen = false;
@@ -1071,7 +1047,7 @@
       repoInput.value = '';
       repoSelected = 0;
       // Re-fetch index each time (fast, <50ms)
-      repoIndex = await ipcRenderer.invoke('repos:get-index');
+      repoIndex = await clibar.invoke('repos:get-index');
       repoFiltered = repoIndex.map(r => ({ ...r, score: 0, indices: [] }));
       renderRepoResults();
       repoBackdrop.classList.add('open');
@@ -1113,10 +1089,11 @@
         const nameHtml = repo.indices && repo.indices.length
           ? highlightMatch(repo.name, repo.indices)
           : repo.name.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-        const shortPath = repo.path.replace(/^\/Users\/sam/, '~');
+        const shortPath = repo.path.replace(new RegExp('^' + clibar.homedir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), '~');
+        const safePath = shortPath.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         return '<div class="repo-result' + (i === repoSelected ? ' selected' : '') + '" data-idx="' + i + '">' +
           '<div class="repo-result-name">' + nameHtml + '</div>' +
-          '<div class="repo-result-path">' + shortPath + '</div>' +
+          '<div class="repo-result-path">' + safePath + '</div>' +
         '</div>';
       }).join('');
 
@@ -1129,7 +1106,7 @@
       const repo = repoFiltered[repoSelected];
       if (!repo) return;
       closeRepoFinder();
-      await ipcRenderer.invoke('repos:cd', repo.path);
+      await clibar.invoke('repos:cd', repo.path);
     }
 
     repoInput.addEventListener('input', () => filterRepos(repoInput.value));
@@ -1161,10 +1138,6 @@
 
     repoBackdrop.addEventListener('click', closeRepoFinder);
 
-    helperBtn.addEventListener('click', async () => {
-      await ipcRenderer.invoke('repos:helper');
-    });
-
     /* ── Global keyboard handler ──────────────────────────── */
     document.addEventListener('keydown', (event) => {
       // Cmd+K — toggle repo finder
@@ -1194,13 +1167,13 @@
           focusSession(tabsState.activeSessionId);
           return;
         }
-        ipcRenderer.send('hide-window');
+        clibar.send('hide-window');
       }
     }, { capture: true });
 
     /* ── Boot ────────────────────────────────────────────────── */
     (async () => {
-      tabsState = await ipcRenderer.invoke('tabs:get-state');
+      tabsState = await clibar.invoke('tabs:get-state');
       syncTerminalsWithState();
       focusSession(tabsState.activeSessionId);
     })();
