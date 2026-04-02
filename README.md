@@ -2,6 +2,12 @@
 
 Clibar is a compact macOS menubar terminal built with Electron, `node-pty`, and `xterm.js`.
 
+## Demo
+
+[![Clibar demo](./assets/promo/clibar-readme-preview.gif)](./assets/promo/clibar-readme-demo.mp4)
+
+Short walkthrough: dropdown terminal, sticky mode, and tabbed agent workflows.
+
 It opens as a dropdown from the menu bar and provides:
 
 - multiple terminal tabs with inline rename and close controls

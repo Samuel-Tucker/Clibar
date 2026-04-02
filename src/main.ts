@@ -1,9 +1,10 @@
 import { menubar } from 'menubar';
-import { app, ipcMain, Notification } from 'electron';
+import { app, ipcMain, Menu, Notification, shell, type BrowserWindowConstructorOptions } from 'electron';
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs/promises';
 import * as pty from 'node-pty';
+import { execFile } from 'child_process';
 
 // Hide dock icon so macOS doesn't tie the app to a single desktop/Space.
 app.dock?.hide();
@@ -40,31 +41,47 @@ const sessions = new Map<string, TerminalSession>();
 let activeSessionId: string | null = null;
 let alertActive = false;
 let alertMessage = '';
-let sessionCounter = 0;
 let repoIndex: RepoEntry[] = [];
+let stickyDropdown = false;
+
+const browserWindowOptions: BrowserWindowConstructorOptions = {
+  width: 780,
+  height: 520,
+  resizable: true,
+  transparent: true,
+  vibrancy: 'under-window',
+  visualEffectState: 'active',
+  roundedCorners: true,
+  backgroundColor: '#00000000',
+  webPreferences: {
+    contextIsolation: true,
+    nodeIntegration: false,
+    preload: path.join(__dirname, 'preload.js'),
+  },
+};
 
 const mb = menubar({
   index: `file://${path.join(__dirname, '..', 'ui', 'index.html')}`,
-  browserWindow: {
-    width: 780,
-    height: 520,
-    resizable: true,
-    transparent: true,
-    vibrancy: 'under-window',
-    visualEffectState: 'active',
-    roundedCorners: true,
-    backgroundColor: '#00000000',
-    webPreferences: {
-      contextIsolation: true,
-      nodeIntegration: false,
-      preload: path.join(__dirname, 'preload.js'),
-    },
-  },
+  browserWindow: browserWindowOptions,
   icon: ICON_PATH,
   preloadWindow: true,
   showOnAllWorkspaces: true,
   tooltip: 'Clibar',
 });
+
+function applyStickyDropdown(enabled: boolean) {
+  stickyDropdown = enabled;
+  browserWindowOptions.alwaysOnTop = enabled;
+  mb.setOption('browserWindow', browserWindowOptions);
+
+  const win = mb.window;
+  if (!win) {
+    return stickyDropdown;
+  }
+
+  win.setAlwaysOnTop(enabled);
+  return stickyDropdown;
+}
 
 function setAlertIcon(alert: boolean, message = '') {
   if (alert === alertActive && message === alertMessage) {
@@ -92,6 +109,16 @@ mb.on('ready', () => {
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   }
 
+  // Right-click context menu on tray icon
+  const contextMenu = Menu.buildFromTemplate([
+    { label: 'Show', click: () => mb.showWindow() },
+    { type: 'separator' },
+    { label: 'Quit Clibar', click: () => app.quit() },
+  ]);
+  mb.tray?.on('right-click', () => {
+    mb.tray?.popUpContextMenu(contextMenu);
+  });
+
   createSession();
   buildRepoIndex().then(idx => { repoIndex = idx; });
 });
@@ -101,13 +128,24 @@ mb.on('show', () => {
   mb.window?.webContents.send('focus-terminal', activeSessionId);
 });
 
+function nextAvailableNumber(): number {
+  const usedNumbers = new Set<number>();
+  for (const session of sessions.values()) {
+    const match = session.title.match(/^Terminal (\d+)$/);
+    if (match) usedNumbers.add(parseInt(match[1], 10));
+  }
+  let n = 1;
+  while (usedNumbers.has(n)) n++;
+  return n;
+}
+
 function createSession() {
-  sessionCounter += 1;
+  const num = nextAvailableNumber();
 
   const shell = process.env.SHELL || '/bin/zsh';
   const cwd = process.cwd() || process.env.HOME || os.homedir();
-  const id = `terminal-${Date.now()}-${sessionCounter}`;
-  const title = `Terminal ${sessionCounter}`;
+  const id = `terminal-${Date.now()}-${num}`;
+  const title = `Terminal ${num}`;
 
   const ptyProcess = pty.spawn(shell, ['-l'], {
     name: 'xterm-256color',
@@ -316,6 +354,12 @@ ipcMain.on('hide-window', () => {
   mb.hideWindow();
 });
 
+ipcMain.handle('window:get-sticky', () => stickyDropdown);
+
+ipcMain.handle('window:set-sticky', (_event, enabled: boolean) => {
+  return applyStickyDropdown(Boolean(enabled));
+});
+
 /* ── Repo index ────────────────────────────────────────── */
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.build', '.Trash', '.DS_Store', 'archive']);
@@ -423,6 +467,30 @@ ipcMain.handle('repos:cd', (_event, repoPath: string) => {
   session.outputBuffer = '';
   broadcastTabState();
   return true;
+});
+
+/* ── Git info ─────────────────────────────────────────── */
+
+function gitExec(args: string[], cwd: string): Promise<string> {
+  return new Promise((resolve) => {
+    execFile('git', args, { cwd, timeout: 3000 }, (err, stdout) => {
+      resolve(err ? '' : stdout.trim());
+    });
+  });
+}
+
+ipcMain.handle('git:info', async (_event, dirPath: string) => {
+  if (!dirPath) return null;
+  const branch = await gitExec(['rev-parse', '--abbrev-ref', 'HEAD'], dirPath);
+  if (!branch) return null;
+  const status = await gitExec(['status', '--porcelain'], dirPath);
+  return { branch, dirty: status.length > 0 };
+});
+
+/* ── Shell actions ────────────────────────────────────── */
+
+ipcMain.on('reveal-in-finder', (_event, filePath: string) => {
+  shell.showItemInFolder(filePath);
 });
 
 /* ── Cleanup ──────────────────────────────────────────── */

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 
-const homedir = require('os').homedir() as string;
+// In sandboxed preload, require('os') is unavailable. Use process.env instead.
+const homedir = process.env.HOME || process.env.USERPROFILE || '/';
 
 const INVOKE_CHANNELS = new Set([
   'tabs:get-state',
@@ -8,8 +9,11 @@ const INVOKE_CHANNELS = new Set([
   'tabs:set-active',
   'tabs:rename',
   'tabs:close',
+  'window:get-sticky',
+  'window:set-sticky',
   'repos:get-index',
   'repos:cd',
+  'git:info',
 ]);
 
 const SEND_CHANNELS = new Set([
@@ -17,6 +21,7 @@ const SEND_CHANNELS = new Set([
   'command-submitted',
   'terminal-resize',
   'hide-window',
+  'reveal-in-finder',
 ]);
 
 const ON_CHANNELS = new Set([
